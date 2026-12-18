@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Property Invoice & Expense Logger</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --error-bg: #fee2e2;
+      --error-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      background: #fff;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 68px;
+    }
+
+    /* Radio Pill Selectors for Property & Payment */
+    .pill-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .pill-group label {
+      flex: 1;
+      text-align: center;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      text-transform: none;
+      letter-spacing: normal;
+      color: var(--text);
+      background: #f8fafc;
+      user-select: none;
+    }
+
+    .pill-group input[type="radio"] {
+      display: none;
+    }
+
+    .pill-group input[type="radio"]:checked + span {
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .pill-group label:has(input:checked) {
+      border-color: var(--primary);
+      background: #eff6ff;
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+
+    /* Items Table */
+    .items-section {
+      margin-top: 24px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    th {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .col-qty { width: 90px; }
+    .col-price { width: 130px; }
+    .col-total { width: 120px; text-align: right; font-weight: 600; }
+    .col-action { width: 44px; text-align: center; }
+
+    .btn-remove {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: #dc2626;
+      border-radius: 6px;
+      width: 32px;
+      height: 32px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+
+    .btn-secondary {
+      background: #f1f5f9;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    /* Totals Box */
+    .totals-wrapper {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+
+    .notes-box {
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .totals-box {
+      width: 280px;
+      margin-left: auto;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .totals-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: 0.95rem;
+    }
+
+    .totals-row.grand {
+      border-top: 2px solid var(--border);
+      margin-top: 6px;
+      padding-top: 10px;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    /* Action Bar */
+    .action-bar {
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .pin-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pin-group input[type="password"] {
+      width: 120px;
+    }
+
+    .remember-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      text-transform: none;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .remember-label input { width: auto; }
+
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .status-banner {
+      display: none;
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-weight: 500;
+    }
+
+    .status-banner.success {
+      display: block;
+      background: var(--success-bg);
+      color: var(--success-text);
+    }
+
+    .status-banner.error {
+      display: block;
+      background: var(--error-bg);
+      color: var(--error-text);
+    }
+
+    /* Clean Print / PDF Invoice Styling */
+    @media print {
+      body { background: #fff; padding: 0; }
+      .container { border: none; box-shadow: none; padding: 0; max-width: 100%; }
+      .no-print { display: none !important; }
+      input, select, textarea {
+        border: none !important;
+        padding: 2px 0 !important;
+        appearance: none;
+        -webkit-appearance: none;
+        background: transparent !important;
+      }
+      .pill-group label { display: none; }
+      .pill-group label:has(input:checked) {
+        display: inline-block;
+        border: none;
+        box-shadow: none;
+        background: transparent;
+        padding: 0;
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <form id="invoiceForm">
+    <div class="header-bar">
+      <div>
+        <h1>INVOICE / PAYMENT RECORD</h1>
+        <p class="subtitle no-print">Logs directly to Soweto or Roodepoort Google Sheet tab</p>
+      </div>
+      <div class="field" style="min-width: 200px;">
+        <label for="invoiceNumber">Invoice / Ref No.</label>
+        <input type="text" id="invoiceNumber" required />
+      </div>
+    </div>
+
+    <!-- Property, Payment Way, Date -->
+    <div class="grid-3">
+      <div class="field">
+        <label>Rental Property</label>
+        <div class="pill-group">
+          <label><input type="radio" name="property" value="Soweto" checked /><span>Soweto</span></label>
+          <label><input type="radio" name="property" value="Roodepoort" /><span>Roodepoort</span></label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Way of Payment</label>
+        <div class="pill-group">
+          <label><input type="radio" name="paymentMethod" value="Cash" checked /><span>Cash</span></label>
+          <label><input type="radio" name="paymentMethod" value="Card" /><span>Card</span></label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="invoiceDate">Date</label>
+        <input type="date" id="invoiceDate" required />
+      </div>
+    </div>
+
+    <!-- Tax Category & VAT Mode -->
+    <div class="grid-2">
+      <div class="field">
+        <label for="category">Tax Expense Category</label>
+        <select id="category">
+          <option value="Repairs & Maintenance">Repairs & Maintenance</option>
+          <option value="Plumbing & Electrical">Plumbing & Electrical</option>
+          <option value="Hardware & Materials">Hardware & Materials</option>
+          <option value="Rates, Water & Electricity">Rates, Water & Electricity</option>
+          <option value="Cleaning & Garden">Cleaning & Garden</option>
+          <option value="Security & Levies">Security & Levies</option>
+          <option value="Rent / Tenant Invoice">Rent / Tenant Invoice</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+
+      <div class="field no-print">
+        <label for="vatMode">VAT Calculation</label>
+        <select id="vatMode">
+          <option value="none">No VAT (0%)</option>
+          <option value="exclusive">Add 15% VAT</option>
+          <option value="inclusive">Prices Include 15% VAT</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Supplied By & To -->
+    <div class="grid-2">
+      <div class="field">
+        <label for="suppliedBy">Supplied By</label>
+        <input type="text" id="suppliedBy" placeholder="Supplier / Contractor or Landlord name" required />
+      </div>
+
+      <div class="field">
+        <label for="billTo">To</label>
+        <input type="text" id="billTo" placeholder="Recipient / Customer name" required />
+      </div>
+    </div>
+
+    <!-- Address & VAT Address -->
+    <div class="grid-2">
+      <div class="field">
+        <label for="address">Address</label>
+        <textarea id="address" placeholder="Property or street address"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="vatAddress">VAT Address & VAT Reg No.</label>
+        <textarea id="vatAddress" placeholder="Registered VAT address / VAT number (if applicable)"></textarea>
+      </div>
+    </div>
+
+    <!-- Line Items -->
+    <div class="items-section">
+      <label>Items</label>
+      <table>
+        <thead>
+          <tr>
+            <th>Description</th>
+            <th class="col-qty">Qty</th>
+            <th class="col-price">Unit Price (R)</th>
+            <th class="col-total">Total (R)</th>
+            <th class="col-action no-print"></th>
+          </tr>
+        </thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+      <button type="button" class="btn-secondary no-print" id="addItemBtn">+ Add Line Item</button>
+    </div>
+
+    <!-- Notes & Totals -->
+    <div class="totals-wrapper">
+      <div class="field notes-box">
+        <label for="notes">Notes / Work Description</label>
+        <textarea id="notes" placeholder="e.g. Replaced geyser thermostat at back room"></textarea>
+      </div>
+
+      <div class="totals-box">
+        <div class="totals-row">
+          <span>Subtotal:</span>
+          <span id="subtotalDisplay">R 0.00</span>
+        </div>
+        <div class="totals-row">
+          <span>VAT (15%):</span>
+          <span id="vatDisplay">R 0.00</span>
+        </div>
+        <div class="totals-row grand">
+          <span>Total:</span>
+          <span id="totalDisplay">R 0.00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Submit & Print Controls -->
+    <div class="action-bar no-print">
+      <div class="pin-group">
+        <input type="password" id="pinInput" placeholder="Secret PIN" required />
+        <label class="remember-label">
+          <input type="checkbox" id="rememberPin" checked />
+          Remember PIN
+        </label>
+      </div>
+
+      <div class="btn-group">
+        <button type="button" class="btn-secondary" style="margin-top:0;" onclick="window.print()">
+          Print / Save PDF
+        </button>
+        <button type="submit" class="btn-primary" id="submitBtn">
+          Log to Google Sheet
+        </button>
+      </div>
+    </div>
+
+    <div id="statusBanner" class="status-banner no-print"></div>
+  </form>
+</div>
+
+<script>
+  // PASTE YOUR DEPLOYED GOOGLE APPS SCRIPT WEB APP URL BELOW:
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzHSlQKhlBb7Y3upQwJ9_HPSceU1NixXF2bcxi91FMuZ8NPxSCtd-XFqJztlYIhB_b3/exec';
+
+  const itemsBody = document.getElementById('itemsBody');
+  const vatModeSelect = document.getElementById('vatMode');
+  const statusBanner = document.getElementById('statusBanner');
+  const submitBtn = document.getElementById('submitBtn');
+
+  let calculatedTotals = { subtotal: 0, vatAmount: 0, total: 0 };
+
+  function generateInvoiceNumber() {
+    const now = new Date();
+    const ymd = now.toISOString().slice(0, 10).replace(/-/g, '');
+    const rand = String(Math.floor(100 + Math.random() * 900));
+    return `INV-${ymd}-${rand}`;
+  }
+
+  function initForm() {
+    document.getElementById('invoiceDate').valueAsDate = new Date();
+    document.getElementById('invoiceNumber').value = generateInvoiceNumber();
+
+    const savedPin = localStorage.getItem('property_logger_pin');
+    if (savedPin) {
+      document.getElementById('pinInput').value = savedPin;
+    }
+
+    addItemRow();
+  }
+
+  function addItemRow(desc = '', qty = 1, price = '') {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" class="item-desc" placeholder="Item or service description" value="${desc}" required /></td>
+      <td><input type="number" class="item-qty" min="0.01" step="any" value="${qty}" required /></td>
+      <td><input type="number" class="item-price" min="0" step="0.01" placeholder="0.00" value="${price}" required /></td>
+      <td class="col-total"><span class="item-line-total">0.00</span></td>
+      <td class="col-action no-print"><button type="button" class="btn-remove" title="Remove row">&times;</button></td>
+    `;
+
+    tr.querySelectorAll('input').forEach(input => {
+      input.addEventListener('input', recalculate);
+    });
+
+    tr.querySelector('.btn-remove').addEventListener('click', () => {
+      if (itemsBody.children.length > 1) {
+        tr.remove();
+        recalculate();
+      }
+    });
+
+    itemsBody.appendChild(tr);
+    recalculate();
+  }
+
+  function recalculate() {
+    let rawSum = 0;
+    itemsBody.querySelectorAll('tr').forEach(tr => {
+      const qty = parseFloat(tr.querySelector('.item-qty').value) || 0;
+      const price = parseFloat(tr.querySelector('.item-price').value) || 0;
+      const lineTotal = qty * price;
+      tr.querySelector('.item-line-total').textContent = lineTotal.toFixed(2);
+      rawSum += lineTotal;
+    });
+
+    const mode = vatModeSelect.value;
+    let subtotal = rawSum;
+    let vatAmount = 0;
+    let total = rawSum;
+
+    if (mode === 'exclusive') {
+      vatAmount = rawSum * 0.15;
+      total = rawSum + vatAmount;
+    } else if (mode === 'inclusive') {
+      subtotal = rawSum / 1.15;
+      vatAmount = rawSum - subtotal;
+      total = rawSum;
+    }
+
+    calculatedTotals = {
+      subtotal: subtotal.toFixed(2),
+      vatAmount: vatAmount.toFixed(2),
+      total: total.toFixed(2)
+    };
+
+    document.getElementById('subtotalDisplay').textContent = `R ${calculatedTotals.subtotal}`;
+    document.getElementById('vatDisplay').textContent = `R ${calculatedTotals.vatAmount}`;
+    document.getElementById('totalDisplay').textContent = `R ${calculatedTotals.total}`;
+  }
+
+  document.getElementById('addItemBtn').addEventListener('click', () => addItemRow());
+  vatModeSelect.addEventListener('change', recalculate);
+
+  document.getElementById('invoiceForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    statusBanner.className = 'status-banner no-print';
+    statusBanner.textContent = '';
+
+    if (!SCRIPT_URL || SCRIPT_URL.includes('PASTE_YOUR_GOOGLE_SCRIPT')) {
+      statusBanner.className = 'status-banner error no-print';
+      statusBanner.textContent = 'Setup incomplete: Paste your Google Apps Script Web App URL into SCRIPT_URL in index.html first.';
+      return;
+    }
+
+    const pin = document.getElementById('pinInput').value.trim();
+    if (document.getElementById('rememberPin').checked) {
+      localStorage.setItem('property_logger_pin', pin);
+    } else {
+      localStorage.removeItem('property_logger_pin');
+    }
+
+    const items = Array.from(itemsBody.querySelectorAll('tr')).map(tr => {
+      const qty = parseFloat(tr.querySelector('.item-qty').value) || 0;
+      const unitPrice = parseFloat(tr.querySelector('.item-price').value) || 0;
+      return {
+        description: tr.querySelector('.item-desc').value.trim(),
+        qty: qty,
+        unitPrice: unitPrice.toFixed(2),
+        lineTotal: (qty * unitPrice).toFixed(2)
+      };
+    });
+
+    const payload = {
+      pin: pin,
+      property: document.querySelector('input[name="property"]:checked').value,
+      paymentMethod: document.querySelector('input[name="paymentMethod"]:checked').value,
+      invoiceNumber: document.getElementById('invoiceNumber').value.trim(),
+      invoiceDate: document.getElementById('invoiceDate').value,
+      category: document.getElementById('category').value,
+      suppliedBy: document.getElementById('suppliedBy').value.trim(),
+      billTo: document.getElementById('billTo').value.trim(),
+      address: document.getElementById('address').value.trim(),
+      vatAddress: document.getElementById('vatAddress').value.trim(),
+      items: items,
+      subtotal: calculatedTotals.subtotal,
+      vatAmount: calculatedTotals.vatAmount,
+      total: calculatedTotals.total,
+      notes: document.getElementById('notes').value.trim()
+    };
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Logging...';
+
+    try {
+      // Sending text/plain avoids CORS preflight failures from GitHub Pages
+      const response = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+
+      const result = await response.json();
+
+      if (result.status === 'success') {
+        statusBanner.className = 'status-banner success no-print';
+        statusBanner.textContent = `Logged ${result.invoiceNumber} to ${result.property} tab at ${result.timestamp}.`;
+        // Prepare next invoice number while keeping details if user wants to print first
+        document.getElementById('invoiceNumber').value = generateInvoiceNumber();
+      } else {
+        statusBanner.className = 'status-banner error no-print';
+        statusBanner.textContent = `Error: ${result.message}`;
+      }
+    } catch (err) {
+      statusBanner.className = 'status-banner error no-print';
+      statusBanner.textContent = 'Network error talking to Google Script. Check your Web App URL and ensure "Who has access" is set to "Anyone".';
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Log to Google Sheet';
+    }
+  });
+
+  initForm();
+</script>
+</body>
+</html>
