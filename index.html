@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Property Invoice & Expense Logger</title>
+  <title>Property Invoice & Slip Logger</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -13,6 +13,8 @@
       --muted: #475569;
       --primary: #1d4ed8;
       --primary-hover: #1e40af;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
       --success-bg: #dcfce7;
       --success-text: #166534;
       --error-bg: #fee2e2;
@@ -105,7 +107,7 @@
       min-height: 68px;
     }
 
-    /* Radio Pill Selectors for Property & Payment */
+    /* Radio Pill Selectors */
     .pill-group {
       display: flex;
       gap: 8px;
@@ -139,6 +141,96 @@
       border-color: var(--primary);
       background: #eff6ff;
       box-shadow: inset 0 0 0 1px var(--primary);
+    }
+
+    /* Receipt Capture & AI Scanner Box */
+    .receipt-box {
+      margin-bottom: 20px;
+      padding: 16px;
+      border: 1px dashed #94a3b8;
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+
+    .receipt-hint {
+      margin: 4px 0 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .receipt-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hidden-file-input {
+      display: none;
+    }
+
+    .receipt-preview {
+      display: none;
+      margin-top: 12px;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      flex-wrap: wrap;
+    }
+
+    .receipt-preview.active {
+      display: flex;
+    }
+
+    .receipt-thumb {
+      max-height: 84px;
+      max-width: 110px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      object-fit: cover;
+    }
+
+    .receipt-meta {
+      flex: 1;
+      min-width: 150px;
+      font-size: 0.9rem;
+    }
+
+    .receipt-meta strong {
+      display: block;
+      word-break: break-all;
+    }
+
+    .receipt-meta span {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .btn-scan-receipt {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    .btn-scan-receipt:hover { background: var(--accent-hover); }
+    .btn-scan-receipt:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-clear-receipt {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
     }
 
     /* Items Table */
@@ -188,12 +280,19 @@
       padding: 8px 14px;
       border-radius: 8px;
       font-weight: 600;
+      font-size: 0.9rem;
       cursor: pointer;
-      margin-top: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-transform: none;
+      letter-spacing: normal;
     }
 
+    .btn-secondary:hover { background: #e2e8f0; }
+
     /* Totals Box */
-    .totals-wrer {
+    .totals-wrapper {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
@@ -306,6 +405,19 @@
       color: var(--error-text);
     }
 
+    .status-links {
+      margin-top: 6px;
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .status-links a {
+      color: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+    }
+
     /* Clean Print / PDF Invoice Styling */
     @media print {
       body { background: #fff; padding: 0; }
@@ -314,8 +426,8 @@
       input, select, textarea {
         border: none !important;
         padding: 2px 0 !important;
-        earance: none;
-        -webkit-earance: none;
+        appearance: none;
+        -webkit-appearance: none;
         background: transparent !important;
       }
       .pill-group label { display: none; }
@@ -337,10 +449,10 @@
     <div class="header-bar">
       <div>
         <h1>INVOICE / PAYMENT RECORD</h1>
-        <p class="subtitle no-print">Logs directly to Soweto or Roodepoort Google Sheet tab</p>
+        <p class="subtitle no-print">Snap a slip to auto-fill items, save PDF + receipt to Drive, and log to Sheets</p>
       </div>
       <div class="field" style="min-width: 200px;">
-        <label for="invoiceNumber">Invoice / Ref No.</label>
+        <label for="invoiceNumber">Invoice / Slip No.</label>
         <input type="text" id="invoiceNumber" required />
       </div>
     </div>
@@ -368,6 +480,34 @@
         <input type="date" id="invoiceDate" required />
       </div>
     </div>
+
+    <!-- Physical Cash Receipt Camera / Auto-Scan Section -->
+    <div class="receipt-box no-print">
+      <label>Till Slip / Physical Receipt (Optional Auto-Fill)</label>
+      <p class="receipt-hint">Snap or upload a till slip, then tap <strong>Scan Slip &amp; Auto-Fill</strong> to pull the store, VAT details, and line items into the form.</p>
+      <div class="receipt-actions">
+        <label class="btn-secondary">
+          Snap Slip Photo
+          <input type="file" id="cameraInput" class="hidden-file-input" accept="image/*" capture="environment" />
+        </label>
+        <label class="btn-secondary">
+          Upload Image / PDF
+          <input type="file" id="fileInput" class="hidden-file-input" accept="image/*,application/pdf" />
+        </label>
+      </div>
+
+      <div id="receiptPreviewBox" class="receipt-preview">
+        <img id="receiptThumb" class="receipt-thumb" alt="Receipt preview" />
+        <div class="receipt-meta">
+          <strong id="receiptFileName"></strong>
+          <span id="receiptFileInfo"></span>
+        </div>
+        <button type="button" class="btn-scan-receipt" id="scanReceiptBtn">Scan Slip &amp; Auto-Fill</button>
+        <button type="button" class="btn-clear-receipt" id="clearReceiptBtn">Remove</button>
+      </div>
+    </div>
+
+    <div id="scanStatusBanner" class="status-banner no-print" style="margin-top:0; margin-bottom:16px;"></div>
 
     <!-- Tax Category & VAT Mode -->
     <div class="grid-2">
@@ -399,12 +539,12 @@
     <div class="grid-2">
       <div class="field">
         <label for="suppliedBy">Supplied By</label>
-        <input type="text" id="suppliedBy" placeholder="Supplier / Contractor or Landlord name" required />
+        <input type="text" id="suppliedBy" placeholder="Store / Contractor or Landlord name" required />
       </div>
 
       <div class="field">
         <label for="billTo">To</label>
-        <input type="text" id="billTo" placeholder="Recipient / Customer name" required />
+        <input type="text" id="billTo" placeholder="Recipient / Property account name" required />
       </div>
     </div>
 
@@ -412,12 +552,12 @@
     <div class="grid-2">
       <div class="field">
         <label for="address">Address</label>
-        <textarea id="address" placeholder="Property or street address"></textarea>
+        <textarea id="address" placeholder="Property or store street address"></textarea>
       </div>
 
       <div class="field">
-        <label for="vatAddress">VAT Address & VAT Reg No.</label>
-        <textarea id="vatAddress" placeholder="Registered VAT address / VAT number (if licable)"></textarea>
+        <label for="vatAddress">VAT Address &amp; VAT Reg No.</label>
+        <textarea id="vatAddress" placeholder="Registered VAT address / VAT number (if applicable)"></textarea>
       </div>
     </div>
 
@@ -436,11 +576,11 @@
         </thead>
         <tbody id="itemsBody"></tbody>
       </table>
-      <button type="button" class="btn-secondary no-print" id="addItemBtn">+ Add Line Item</button>
+      <button type="button" class="btn-secondary no-print" style="margin-top:10px;" id="addItemBtn">+ Add Line Item</button>
     </div>
 
     <!-- Notes & Totals -->
-    <div class="totals-wrer">
+    <div class="totals-wrapper">
       <div class="field notes-box">
         <label for="notes">Notes / Work Description</label>
         <textarea id="notes" placeholder="e.g. Replaced geyser thermostat at back room"></textarea>
@@ -473,7 +613,7 @@
       </div>
 
       <div class="btn-group">
-        <button type="button" class="btn-secondary" style="margin-top:0;" onclick="window.print()">
+        <button type="button" class="btn-secondary" onclick="window.print()">
           Print / Save PDF
         </button>
         <button type="submit" class="btn-primary" id="submitBtn">
@@ -487,15 +627,26 @@
 </div>
 
 <script>
-  // PASTE YOUR DEPLOYED GOOGLE S SCRIPT WEB APP URL BELOW:
+  // PASTE YOUR DEPLOYED GOOGLE APPS SCRIPT WEB APP URL BELOW:
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyCEoql-lujTpCaUFYpkgxW0sr57K2LrtSWYBp1ZegYzzMqjMEy2UeNfoSCmjFFBgWE/exec';
 
   const itemsBody = document.getElementById('itemsBody');
   const vatModeSelect = document.getElementById('vatMode');
   const statusBanner = document.getElementById('statusBanner');
+  const scanStatusBanner = document.getElementById('scanStatusBanner');
   const submitBtn = document.getElementById('submitBtn');
 
+  const cameraInput = document.getElementById('cameraInput');
+  const fileInput = document.getElementById('fileInput');
+  const receiptPreviewBox = document.getElementById('receiptPreviewBox');
+  const receiptThumb = document.getElementById('receiptThumb');
+  const receiptFileNameEl = document.getElementById('receiptFileName');
+  const receiptFileInfoEl = document.getElementById('receiptFileInfo');
+  const scanReceiptBtn = document.getElementById('scanReceiptBtn');
+  const clearReceiptBtn = document.getElementById('clearReceiptBtn');
+
   let calculatedTotals = { subtotal: 0, vatAmount: 0, total: 0 };
+  let attachedReceipt = null; // Holds { base64, mimeType, name }
 
   function generateInvoiceNumber() {
     const now = new Date();
@@ -516,15 +667,20 @@
     addItemRow();
   }
 
+  // Allows negative unit prices so till-slip discounts calculate cleanly
   function addItemRow(desc = '', qty = 1, price = '') {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><input type="text" class="item-desc" placeholder="Item or service description" value="${desc}" required /></td>
-      <td><input type="number" class="item-qty" min="0.01" step="any" value="${qty}" required /></td>
-      <td><input type="number" class="item-price" min="0" step="0.01" placeholder="0.00" value="${price}" required /></td>
+      <td><input type="text" class="item-desc" placeholder="Item or service description" required /></td>
+      <td><input type="number" class="item-qty" min="0.01" step="any" required /></td>
+      <td><input type="number" class="item-price" step="0.01" placeholder="0.00" required /></td>
       <td class="col-total"><span class="item-line-total">0.00</span></td>
       <td class="col-action no-print"><button type="button" class="btn-remove" title="Remove row">&times;</button></td>
     `;
+
+    tr.querySelector('.item-desc').value = desc;
+    tr.querySelector('.item-qty').value = qty;
+    tr.querySelector('.item-price').value = price;
 
     tr.querySelectorAll('input').forEach(input => {
       input.addEventListener('input', recalculate);
@@ -576,6 +732,253 @@
     document.getElementById('totalDisplay').textContent = `R ${calculatedTotals.total}`;
   }
 
+  function clearReceipt() {
+    attachedReceipt = null;
+    cameraInput.value = '';
+    fileInput.value = '';
+    receiptThumb.src = '';
+    receiptThumb.style.display = 'none';
+    receiptPreviewBox.classList.remove('active');
+    scanStatusBanner.className = 'status-banner no-print';
+    scanStatusBanner.textContent = '';
+  }
+
+  function formatKilobytes(base64Str) {
+    const approxBytes = Math.round((base64Str.length * 3) / 4);
+    return `${Math.max(1, Math.round(approxBytes / 1024))} KB ready`;
+  }
+
+  function handleReceiptSelection(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    statusBanner.className = 'status-banner no-print';
+    statusBanner.textContent = '';
+    scanStatusBanner.className = 'status-banner no-print';
+    scanStatusBanner.textContent = '';
+
+    if (file.type === 'application/pdf') {
+      if (file.size > 10 * 1024 * 1024) {
+        scanStatusBanner.className = 'status-banner error no-print';
+        scanStatusBanner.textContent = 'PDF receipt is larger than 10 MB. Please choose a smaller file.';
+        clearReceipt();
+        return;
+      }
+
+      submitBtn.disabled = true;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const base64 = String(reader.result).split(',')[1];
+        attachedReceipt = {
+          base64: base64,
+          mimeType: 'application/pdf',
+          name: file.name
+        };
+        receiptThumb.style.display = 'none';
+        receiptFileNameEl.textContent = file.name;
+        receiptFileInfoEl.textContent = `PDF Document • ${formatKilobytes(base64)}`;
+        receiptPreviewBox.classList.add('active');
+        submitBtn.disabled = false;
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    submitBtn.disabled = true;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const originalDataUrl = String(reader.result);
+      const img = new Image();
+
+      img.onload = () => {
+        const MAX_EDGE = 1600;
+        let width = img.width;
+        let height = img.height;
+
+        if (width > MAX_EDGE || height > MAX_EDGE) {
+          if (width >= height) {
+            height = Math.round((height * MAX_EDGE) / width);
+            width = MAX_EDGE;
+          } else {
+            width = Math.round((width * MAX_EDGE) / height);
+            height = MAX_EDGE;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.84);
+        const base64 = compressedDataUrl.split(',')[1];
+
+        attachedReceipt = {
+          base64: base64,
+          mimeType: 'image/jpeg',
+          name: file.name
+        };
+
+        receiptThumb.src = compressedDataUrl;
+        receiptThumb.style.display = 'block';
+        receiptFileNameEl.textContent = file.name || 'Camera Slip Photo';
+        receiptFileInfoEl.textContent = `JPEG (${width}×${height}) • ${formatKilobytes(base64)}`;
+        receiptPreviewBox.classList.add('active');
+        submitBtn.disabled = false;
+      };
+
+      img.onerror = () => {
+        if (file.size > 10 * 1024 * 1024) {
+          scanStatusBanner.className = 'status-banner error no-print';
+          scanStatusBanner.textContent = 'Image is larger than 10 MB. Please choose a JPEG or PNG photo.';
+          clearReceipt();
+        } else {
+          const base64 = originalDataUrl.split(',')[1];
+          attachedReceipt = {
+            base64: base64,
+            mimeType: file.type || 'image/jpeg',
+            name: file.name
+          };
+          receiptThumb.style.display = 'none';
+          receiptFileNameEl.textContent = file.name;
+          receiptFileInfoEl.textContent = formatKilobytes(base64);
+          receiptPreviewBox.classList.add('active');
+        }
+        submitBtn.disabled = false;
+      };
+
+      img.src = originalDataUrl;
+    };
+
+    reader.readAsDataURL(file);
+  }
+
+  // Calls Code.gs to scan the slip and populate form fields + line items
+  async function scanSlipAndFill() {
+    scanStatusBanner.className = 'status-banner no-print';
+    scanStatusBanner.textContent = '';
+
+    if (!SCRIPT_URL || SCRIPT_URL.includes('PASTE_YOUR_GOOGLE_SCRIPT')) {
+      scanStatusBanner.className = 'status-banner error no-print';
+      scanStatusBanner.textContent = 'Setup incomplete: Paste your Google Apps Script Web App URL into SCRIPT_URL first.';
+      return;
+    }
+
+    if (!attachedReceipt) {
+      scanStatusBanner.className = 'status-banner error no-print';
+      scanStatusBanner.textContent = 'Snap or select a slip photo/PDF first.';
+      return;
+    }
+
+    const pinInput = document.getElementById('pinInput');
+    const pin = pinInput.value.trim();
+    if (!pin) {
+      scanStatusBanner.className = 'status-banner error no-print';
+      scanStatusBanner.textContent = 'Enter your Secret PIN at the bottom of the page first, then tap Scan Slip again.';
+      pinInput.focus();
+      return;
+    }
+
+    if (document.getElementById('rememberPin').checked) {
+      localStorage.setItem('property_logger_pin', pin);
+    }
+
+    scanReceiptBtn.disabled = true;
+    submitBtn.disabled = true;
+    scanReceiptBtn.textContent = 'Scanning Slip...';
+
+    try {
+      const response = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'scanSlip',
+          pin: pin,
+          receiptFile: attachedReceipt
+        })
+      });
+
+      const result = await response.json();
+
+      if (result.status !== 'success' || !result.extracted) {
+        scanStatusBanner.className = 'status-banner error no-print';
+        scanStatusBanner.textContent = `Scan error: ${result.message || 'Unable to extract slip details.'}`;
+        return;
+      }
+
+      const ex = result.extracted;
+      const selectedProperty = document.querySelector('input[name="property"]:checked').value;
+
+      if (ex.suppliedBy) document.getElementById('suppliedBy').value = ex.suppliedBy;
+
+      // Retail cash slips rarely print customer names, so pre-fill "To" with the property if empty
+      const billToEl = document.getElementById('billTo');
+      if (!billToEl.value.trim()) {
+        billToEl.value = `${selectedProperty} Rental Property`;
+      }
+
+      if (ex.invoiceNumber) {
+        document.getElementById('invoiceNumber').value = ex.invoiceNumber;
+      }
+
+      if (ex.invoiceDate && /^\d{4}-\d{2}-\d{2}$/.test(ex.invoiceDate)) {
+        document.getElementById('invoiceDate').value = ex.invoiceDate;
+      }
+
+      if (ex.address) document.getElementById('address').value = ex.address;
+      if (ex.vatAddress) document.getElementById('vatAddress').value = ex.vatAddress;
+
+      if (ex.paymentMethod === 'Card' || ex.paymentMethod === 'Cash') {
+        const radio = document.querySelector(`input[name="paymentMethod"][value="${ex.paymentMethod}"]`);
+        if (radio) radio.checked = true;
+      }
+
+      if (['none', 'exclusive', 'inclusive'].includes(ex.vatMode)) {
+        vatModeSelect.value = ex.vatMode;
+      }
+
+      if (ex.category) {
+        const categorySelect = document.getElementById('category');
+        const match = Array.from(categorySelect.options).find(opt => opt.value === ex.category);
+        if (match) categorySelect.value = ex.category;
+      }
+
+      if (Array.isArray(ex.items) && ex.items.length > 0) {
+        itemsBody.innerHTML = '';
+        ex.items.forEach(item => {
+          const qty = Number(item.qty) > 0 ? Number(item.qty) : 1;
+          const price = Number(item.unitPrice || 0).toFixed(2);
+          addItemRow(item.description || 'Slip Item', qty, price);
+        });
+      }
+
+      if (ex.notes) {
+        const notesEl = document.getElementById('notes');
+        notesEl.value = notesEl.value.trim() ? `${notesEl.value.trim()} | ${ex.notes}` : ex.notes;
+      }
+
+      recalculate();
+
+      scanStatusBanner.className = 'status-banner success no-print';
+      scanStatusBanner.textContent = 'Slip scanned! Check that the items and Total below match the paper slip, then click Log to Google Sheet.';
+    } catch (err) {
+      scanStatusBanner.className = 'status-banner error no-print';
+      scanStatusBanner.textContent = 'Network error while scanning slip. Verify your Web App URL and ensure a New Version was deployed.';
+    } finally {
+      scanReceiptBtn.disabled = false;
+      submitBtn.disabled = false;
+      scanReceiptBtn.textContent = 'Scan Slip & Auto-Fill';
+    }
+  }
+
+  cameraInput.addEventListener('change', handleReceiptSelection);
+  fileInput.addEventListener('change', handleReceiptSelection);
+  scanReceiptBtn.addEventListener('click', scanSlipAndFill);
+  clearReceiptBtn.addEventListener('click', clearReceipt);
+
   document.getElementById('addItemBtn').addEventListener('click', () => addItemRow());
   vatModeSelect.addEventListener('change', recalculate);
 
@@ -609,6 +1012,7 @@
     });
 
     const payload = {
+      action: 'logInvoice',
       pin: pin,
       property: document.querySelector('input[name="property"]:checked').value,
       paymentMethod: document.querySelector('input[name="paymentMethod"]:checked').value,
@@ -623,14 +1027,14 @@
       subtotal: calculatedTotals.subtotal,
       vatAmount: calculatedTotals.vatAmount,
       total: calculatedTotals.total,
-      notes: document.getElementById('notes').value.trim()
+      notes: document.getElementById('notes').value.trim(),
+      receiptFile: attachedReceipt
     };
 
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Logging...';
+    submitBtn.textContent = attachedReceipt ? 'Saving Slip & Logging...' : 'Logging...';
 
     try {
-      // Sending text/plain avoids CORS preflight failures from GitHub Pages
       const response = await fetch(SCRIPT_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -641,9 +1045,36 @@
 
       if (result.status === 'success') {
         statusBanner.className = 'status-banner success no-print';
-        statusBanner.textContent = `Logged ${result.invoiceNumber} to ${result.property} tab at ${result.timestamp}.`;
-        // Prepare next invoice number while keeping details if user wants to print first
+        const msg = document.createElement('div');
+        const itemCountMsg = result.itemsLogged ? ` (${result.itemsLogged} line items logged)` : '';
+        msg.textContent = `Logged ${result.invoiceNumber} to ${result.property} tab${itemCountMsg} at ${result.timestamp}.`;
+        statusBanner.appendChild(msg);
+
+        const linksRow = document.createElement('div');
+        linksRow.className = 'status-links';
+
+        if (result.pdfUrl) {
+          const pdfLink = document.createElement('a');
+          pdfLink.href = result.pdfUrl;
+          pdfLink.target = '_blank';
+          pdfLink.rel = 'noopener noreferrer';
+          pdfLink.textContent = 'Open Invoice PDF';
+          linksRow.appendChild(pdfLink);
+        }
+
+        if (result.receiptUrl) {
+          const recLink = document.createElement('a');
+          recLink.href = result.receiptUrl;
+          recLink.target = '_blank';
+          recLink.rel = 'noopener noreferrer';
+          recLink.textContent = 'Open Saved Slip';
+          linksRow.appendChild(recLink);
+        }
+
+        statusBanner.appendChild(linksRow);
+
         document.getElementById('invoiceNumber').value = generateInvoiceNumber();
+        clearReceipt();
       } else {
         statusBanner.className = 'status-banner error no-print';
         statusBanner.textContent = `Error: ${result.message}`;
